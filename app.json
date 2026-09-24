@@ -18,7 +18,7 @@
       }
     },
     "android": {
-      "package": "com.holy.bible.app",
+      "package": "com.sela.bible",
       "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#FAF7F2",
