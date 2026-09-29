@@ -270,12 +270,17 @@ export const useBibleStore = create<BibleState>()(
         }
       },
 
-      clearVerseSelection: () => {
-        set({ selectedVerseNumbers: [] });
+      setTranslation: (translation) => {
+        set({ translation });
+        try {
+          const { useDevotionStore } = require('./useDevotionStore');
+          const { useSpiritualStore } = require('./useSpiritualStore');
+          useDevotionStore.getState().loadTodayDevotion(translation);
+          useSpiritualStore.getState().refreshDailyScripture(translation);
+        } catch (err) {
+          console.warn('Error syncing devotion language:', err);
+        }
       },
-
-      setTranslation: (translation) => set({ translation }),
-      setParallelMode: (parallelMode) => set({ parallelMode }),
       setParallelTranslations: (parallelTranslations) => set({ parallelTranslations }),
       toggleParallelTranslation: (tId) => {
         const current = get().parallelTranslations;

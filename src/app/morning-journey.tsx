@@ -8,7 +8,7 @@ import { Sun, ArrowRight, CheckCircle2, X, Sparkles, BookOpen, Heart } from 'luc
 
 export default function MorningJourneyScreen() {
   const router = useRouter();
-  const { themeMode } = useBibleStore();
+  const { themeMode, translation } = useBibleStore();
   const { todayScripture, markMorningJourneyComplete } = useSpiritualStore();
 
   const isDark = themeMode === 'dark';
@@ -16,6 +16,10 @@ export default function MorningJourneyScreen() {
 
   const [step, setStep] = useState<number>(1);
   const todayStr = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    useSpiritualStore.getState().refreshDailyScripture(translation);
+  }, [translation]);
 
   const handleNext = () => {
     if (step < 5) {

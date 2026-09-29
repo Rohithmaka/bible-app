@@ -73,7 +73,7 @@ export interface DevotionState {
   devotionStreak: number;
 
   // Actions
-  loadTodayDevotion: () => Promise<void>;
+  loadTodayDevotion: (customTranslation?: string) => Promise<void>;
   markDevotionCompleted: () => Promise<void>;
   toggleDevotionSaved: () => Promise<void>;
   syncWithCloud: () => Promise<void>;
@@ -90,12 +90,13 @@ export const useDevotionStore = create<DevotionState>()(
       savedDevotionIds: [],
       devotionStreak: 0,
 
-      loadTodayDevotion: async () => {
+      loadTodayDevotion: async (customTranslation?: string) => {
         set({ isLoading: true });
         const todayStr = getLocalDateString();
+        const activeTranslation = customTranslation || useBibleStore.getState().translation || 'KJV';
 
         try {
-          const devotion = await fetchDailyDevotionForDate(todayStr);
+          const devotion = await fetchDailyDevotionForDate(todayStr, activeTranslation);
           const state = get();
           const isLocallyCompleted = state.completedDates.includes(todayStr);
           const isLocallySaved = state.savedDevotionIds.includes(devotion.id);
@@ -134,7 +135,7 @@ export const useDevotionStore = create<DevotionState>()(
           Analytics.trackDevotionViewed(devotion.id, todayStr, devotion.verseReference);
         } catch (e) {
           console.warn('Error loading today devotion:', e);
-          const fallback = getFallbackDevotionForDate();
+          const fallback = getFallbackDevotionForDate(new Date(), activeTranslation);
           set({
             todayDevotion: fallback,
             isLoading: false,

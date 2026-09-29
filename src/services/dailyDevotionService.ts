@@ -30,8 +30,12 @@ export function getLocalDateString(date: Date = new Date()): string {
  * 2. Fetches from Supabase 'daily_devotions' by calendar date.
  * 3. Falls back gracefully to the rich original SELA devotional seed catalog if offline.
  */
-export async function fetchDailyDevotionForDate(dateStr: string = getLocalDateString()): Promise<DailyDevotionItem> {
-  const cacheKey = `${DEVOTION_CACHE_PREFIX}${dateStr}`;
+export async function fetchDailyDevotionForDate(
+  dateStr: string = getLocalDateString(),
+  translationId: string = 'KJV'
+): Promise<DailyDevotionItem> {
+  const normTrans = (translationId || 'KJV').toUpperCase();
+  const cacheKey = `${DEVOTION_CACHE_PREFIX}${dateStr}_${normTrans}`;
   const cached = storage.getString(cacheKey);
   let localFallback: DailyDevotionItem | null = null;
 
@@ -44,7 +48,7 @@ export async function fetchDailyDevotionForDate(dateStr: string = getLocalDateSt
   }
 
   if (!isSupabaseConfigured()) {
-    const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'));
+    const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'), normTrans);
     storage.set(cacheKey, JSON.stringify(fallback));
     return fallback;
   }
@@ -57,32 +61,35 @@ export async function fetchDailyDevotionForDate(dateStr: string = getLocalDateSt
       .maybeSingle();
 
     if (!error && data) {
-      const devotionItem: DailyDevotionItem = {
-        id: data.id,
-        date: data.date,
-        title: data.title,
-        verseReference: data.verse_reference,
-        verseText: data.verse_text,
-        verseTranslation: data.verse_translation || 'KJV',
-        devotion: data.devotion,
-        reflectionQuestion: data.reflection_question,
-        prayer: data.prayer,
-        dailyAction: data.daily_action,
-        bookId: data.book_id,
-        chapter: data.chapter,
-        verse: data.verse,
-      };
+      const isEnglish = normTrans === 'KJV' || normTrans === 'WEB' || normTrans === 'ASV';
+      // If language matches English, use Supabase custom entry; otherwise resolve localized text
+      if (isEnglish) {
+        const devotionItem: DailyDevotionItem = {
+          id: data.id,
+          date: data.date,
+          title: data.title,
+          verseReference: data.verse_reference,
+          verseText: data.verse_text,
+          verseTranslation: data.verse_translation || 'KJV',
+          devotion: data.devotion,
+          reflectionQuestion: data.reflection_question,
+          prayer: data.prayer,
+          dailyAction: data.daily_action,
+          bookId: data.book_id,
+          chapter: data.chapter,
+          verse: data.verse,
+        };
 
-      // Save to local cache for offline reliability
-      storage.set(cacheKey, JSON.stringify(devotionItem));
-      return devotionItem;
+        storage.set(cacheKey, JSON.stringify(devotionItem));
+        return devotionItem;
+      }
     }
   } catch (e) {
     console.warn('Network error fetching Supabase daily devotion:', e);
   }
 
-  // Graceful offline fallback
-  const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'));
+  // Graceful offline fallback with full localization
+  const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'), normTrans);
   storage.set(cacheKey, JSON.stringify(fallback));
   return fallback;
 }

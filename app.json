@@ -35,6 +35,11 @@
       ],
       "predictiveBackGestureEnabled": true
     },
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF7F2"
+    },
     "web": {
       "output": "static",
       "favicon": "./assets/images/favicon.png"
@@ -46,7 +51,12 @@
         {
           "backgroundColor": "#FAF7F2",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 140,
+          "resizeMode": "contain",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#121417"
+          }
         }
       ],
       "expo-image",

@@ -30,7 +30,7 @@ import {
 
 export default function DailyDevotionScreen() {
   const router = useRouter();
-  const { themeMode, setLocation } = useBibleStore();
+  const { themeMode, setLocation, translation } = useBibleStore();
   const isDark = themeMode === 'dark';
   const palette = isDark ? SpiritualTheme.dark : SpiritualTheme.light;
 
@@ -46,8 +46,8 @@ export default function DailyDevotionScreen() {
   } = useDevotionStore();
 
   useEffect(() => {
-    loadTodayDevotion();
-  }, []);
+    loadTodayDevotion(translation);
+  }, [translation]);
 
   const formatDateDisplay = (dateStr: string) => {
     try {
@@ -244,10 +244,27 @@ Read on SELA Holy Bible App`;
 
           {/* 2. DEVOTION TITLE & ORIGINAL MESSAGE */}
           <View style={[styles.sectionContainer, { marginTop: 8 }]}>
-            <Text style={[styles.devotionHeading, { color: palette.textPrimary }]}>
+            <Text
+              style={[
+                styles.devotionHeading,
+                { color: palette.textPrimary },
+                isTeluguScript(todayDevotion.title) && {
+                  fontFamily: Platform.OS === 'android' ? 'Mandali-Bold' : 'Mandali',
+                },
+              ]}
+            >
               {todayDevotion.title}
             </Text>
-            <Text style={[styles.devotionBodyText, { color: palette.textPrimary }]}>
+            <Text
+              style={[
+                styles.devotionBodyText,
+                { color: palette.textPrimary },
+                isTeluguScript(todayDevotion.devotion) && {
+                  fontFamily: Platform.OS === 'android' ? 'Mandali-Regular' : 'Mandali',
+                  lineHeight: 28,
+                },
+              ]}
+            >
               {todayDevotion.devotion}
             </Text>
           </View>
@@ -266,7 +283,15 @@ Read on SELA Holy Bible App`;
               <HelpCircle size={18} color="#D97706" />
               <Text style={[styles.sectionHeaderTitle, { color: '#D97706' }]}>💭 REFLECT</Text>
             </View>
-            <Text style={[styles.reflectionQuestionText, { color: palette.textPrimary }]}>
+            <Text
+              style={[
+                styles.reflectionQuestionText,
+                { color: palette.textPrimary },
+                isTeluguScript(todayDevotion.reflectionQuestion) && {
+                  fontFamily: Platform.OS === 'android' ? 'Mandali-Bold' : 'Mandali',
+                },
+              ]}
+            >
               "{todayDevotion.reflectionQuestion}"
             </Text>
           </View>
@@ -285,7 +310,16 @@ Read on SELA Holy Bible App`;
               <Heart size={18} color="#059669" />
               <Text style={[styles.sectionHeaderTitle, { color: '#059669' }]}>🙏 PRAYER</Text>
             </View>
-            <Text style={[styles.prayerBodyText, { color: palette.textPrimary }]}>
+            <Text
+              style={[
+                styles.prayerBodyText,
+                { color: palette.textPrimary },
+                isTeluguScript(todayDevotion.prayer) && {
+                  fontFamily: Platform.OS === 'android' ? 'Mandali-Regular' : 'Mandali',
+                  lineHeight: 28,
+                },
+              ]}
+            >
               {todayDevotion.prayer}
             </Text>
           </View>
@@ -304,7 +338,16 @@ Read on SELA Holy Bible App`;
               <Sparkles size={18} color="#D97706" />
               <Text style={[styles.sectionHeaderTitle, { color: palette.accentGold }]}>✨ TODAY'S ACTION</Text>
             </View>
-            <Text style={[styles.actionBodyText, { color: palette.textPrimary }]}>
+            <Text
+              style={[
+                styles.actionBodyText,
+                { color: palette.textPrimary },
+                isTeluguScript(todayDevotion.dailyAction) && {
+                  fontFamily: Platform.OS === 'android' ? 'Mandali-Regular' : 'Mandali',
+                  lineHeight: 28,
+                },
+              ]}
+            >
               {todayDevotion.dailyAction}
             </Text>
           </View>

@@ -1,3 +1,5 @@
+import { getLocalizedDevotionForDate } from './multilingualDevotions';
+
 export interface DailyDevotionItem {
   id: string;
   date: string; // YYYY-MM-DD
@@ -227,34 +229,13 @@ export const SELA_ORIGINAL_DEVOTIONS: Omit<DailyDevotionItem, 'id' | 'date'>[] =
 ];
 
 /**
- * Returns a deterministic, consistent Daily Devotion for any given calendar date.
- * Uses local calendar date components so every user across that calendar date receives
- * the exact same devotion throughout the entire day.
+ * Returns a deterministic, consistent Daily Devotion for any given calendar date and Bible translation.
+ * Automatically localizes the full devotion text, verse, title, reflection, prayer, and action.
  */
-export function getFallbackDevotionForDate(date: Date = new Date()): DailyDevotionItem {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const dateStr = `${year}-${month}-${day}`;
-
-  const startOfYear = new Date(year, 0, 1);
-  const diffTime = date.getTime() - startOfYear.getTime();
-  const dayOfYear = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-  const base = SELA_ORIGINAL_DEVOTIONS[dayOfYear % SELA_ORIGINAL_DEVOTIONS.length];
-
-  return {
-    id: `devotion-${dateStr}`,
-    date: dateStr,
-    title: base.title,
-    verseReference: base.verseReference,
-    verseText: base.verseText,
-    verseTranslation: base.verseTranslation,
-    devotion: base.devotion,
-    reflectionQuestion: base.reflectionQuestion,
-    prayer: base.prayer,
-    dailyAction: base.dailyAction,
-    bookId: base.bookId,
-    chapter: base.chapter,
-    verse: base.verse,
-  };
+export function getFallbackDevotionForDate(
+  date: Date = new Date(),
+  translationId: string = 'KJV'
+): DailyDevotionItem {
+  return getLocalizedDevotionForDate(date, translationId);
 }
+

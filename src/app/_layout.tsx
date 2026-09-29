@@ -6,9 +6,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { useBibleStore } from '../store/useBibleStore';
 import { initNotificationChannels, setupNotificationListeners } from '../services/reminderNotificationService';
 import { initializeUserSession } from '../services/authService';
+import { AppLoadingSplash } from '../components/AppLoadingSplash';
+
+// Keep the splash screen visible while fonts and initial resources are loading
+SplashScreen.preventAutoHideAsync().catch(() => {
+  /* Ignore reload error in development environment */
+});
 
 const queryClient = new QueryClient();
 
@@ -17,11 +24,17 @@ export default function RootLayout() {
   const { themeMode } = useBibleStore();
   const isDark = themeMode === 'dark';
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     'Mandali': require('../../assets/fonts/Mandali.ttf'),
     'Mandali-Bold': require('../../assets/fonts/Mandali-Bold.ttf'),
     'Mandali-Regular': require('../../assets/fonts/Mandali-Regular.ttf'),
   });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
 
   useEffect(() => {
     // 1. Initialize anonymous / cloud auth session
@@ -50,6 +63,17 @@ export default function RootLayout() {
 
     return () => unsubscribe();
   }, []);
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider style={{ flex: 1 }}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <AppLoadingSplash isDark={isDark} />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
+  }
 
   const outerBg = isDark ? '#0A0C0E' : '#E8E2D7';
   const innerBg = isDark ? '#121417' : '#FAF7F2';

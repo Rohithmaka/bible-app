@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { storage } from '../storage/storage';
+import { getLocalizedDailyScriptureForDate } from '../data/multilingualDevotions';
 
 export type GrowthGoal = 
   | 'faith' 
@@ -310,6 +311,7 @@ export interface SpiritualState {
   addMemoryVerse: (verse: Omit<MemoryVerse, 'id' | 'addedAt' | 'status'>) => void;
   updateMemoryStatus: (id: string, status: 'learning' | 'reviewing' | 'memorized') => void;
   removeMemoryVerse: (id: string) => void;
+  refreshDailyScripture: (translationId?: string) => void;
 }
 
 // Initial Sample Data for Instant Rich Prototype
@@ -484,17 +486,11 @@ export const DAILY_SCRIPTURES_ROTATION: Omit<DailyScriptureItem, 'id' | 'dateStr
   }
 ];
 
-export function getDailyScriptureForDate(date: Date = new Date()): DailyScriptureItem {
-  const startOfYear = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - startOfYear.getTime();
-  const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const base = DAILY_SCRIPTURES_ROTATION[dayOfYear % DAILY_SCRIPTURES_ROTATION.length];
-  const dateStr = date.toISOString().split('T')[0];
-  return {
-    ...base,
-    id: `ds-${dateStr}`,
-    dateStr,
-  };
+export function getDailyScriptureForDate(
+  date: Date = new Date(),
+  translationId: string = 'KJV'
+): DailyScriptureItem {
+  return getLocalizedDailyScriptureForDate(date, translationId);
 }
 
 const INITIAL_DAILY_SCRIPTURE: DailyScriptureItem = getDailyScriptureForDate();
@@ -935,6 +931,10 @@ export const useSpiritualStore = create<SpiritualState>()(
 
       removeMemoryVerse: (id) => set((state) => ({
         memoryVerses: state.memoryVerses.filter((v) => v.id !== id),
+      })),
+
+      refreshDailyScripture: (translationId?: string) => set(() => ({
+        todayScripture: getDailyScriptureForDate(new Date(), translationId || 'KJV'),
       })),
     }),
     {

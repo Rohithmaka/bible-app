@@ -1,4 +1,4 @@
--- ========================================================
+  -- ========================================================
 -- SELA HOLY BIBLE - DAILY DEVOTIONS MIGRATION SCRIPT
 -- Run this script directly in your Supabase SQL Editor:
 -- https://supabase.com/dashboard/project/_/sql

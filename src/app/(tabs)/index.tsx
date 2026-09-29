@@ -13,7 +13,7 @@ import { BookOpen, Heart, Sparkles, ArrowRight, Share2, CheckCircle2, Flame } fr
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { themeMode, dailyStreak } = useBibleStore();
+  const { themeMode, dailyStreak, translation } = useBibleStore();
   const isDark = themeMode === 'dark';
   const palette = isDark ? SpiritualTheme.dark : SpiritualTheme.light;
 
@@ -36,14 +36,11 @@ export default function HomeScreen() {
   const isMorningDone = morningCompletedDates.includes(todayStr);
 
   useEffect(() => {
-    // Load today's devotion and sync cloud/local completion
-    loadTodayDevotion();
+    // Load today's devotion in the active Bible language
+    loadTodayDevotion(translation);
 
-    // Refresh Daily Scripture automatically if calendar day has changed
-    const currentScripture = useSpiritualStore.getState().todayScripture;
-    if (currentScripture.dateStr !== todayStr) {
-      useSpiritualStore.setState({ todayScripture: getDailyScriptureForDate() });
-    }
+    // Refresh Daily Scripture automatically in the active Bible language
+    useSpiritualStore.getState().refreshDailyScripture(translation);
 
     // Non-intrusively verify device permission status and sync scheduled reminders if already granted
     useReminderStore.getState().checkDevicePermissions().then((status) => {
@@ -51,7 +48,7 @@ export default function HomeScreen() {
         useReminderStore.getState().syncAllScheduledNotifications();
       }
     });
-  }, []);
+  }, [translation]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -346,10 +343,30 @@ export default function HomeScreen() {
                 borderLeftColor: '#D97706',
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: '800', color: palette.textPrimary, marginBottom: 4 }}>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: palette.textPrimary,
+                  marginBottom: 4,
+                  fontFamily: isTeluguScript(todayDevotion.title)
+                    ? (Platform.OS === 'android' ? 'Mandali-Bold' : 'Mandali')
+                    : undefined,
+                }}
+              >
                 {todayDevotion.title}
               </Text>
-              <Text style={{ fontSize: 13, lineHeight: 20, color: palette.textSecondary }} numberOfLines={2}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  lineHeight: 20,
+                  color: palette.textSecondary,
+                  fontFamily: isTeluguScript(todayDevotion.devotion)
+                    ? (Platform.OS === 'android' ? 'Mandali-Regular' : 'Mandali')
+                    : undefined,
+                }}
+                numberOfLines={2}
+              >
                 {todayDevotion.devotion}
               </Text>
             </View>
