@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useBibleStore } from '../store/useBibleStore';
@@ -8,7 +8,7 @@ import { Sun, ArrowRight, CheckCircle2, X, Sparkles, BookOpen, Heart } from 'luc
 
 export default function MorningJourneyScreen() {
   const router = useRouter();
-  const { themeMode, translation } = useBibleStore();
+  const { themeMode, translation, selectedLanguage } = useBibleStore();
   const { todayScripture, markMorningJourneyComplete } = useSpiritualStore();
 
   const isDark = themeMode === 'dark';
@@ -18,8 +18,8 @@ export default function MorningJourneyScreen() {
   const todayStr = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
-    useSpiritualStore.getState().refreshDailyScripture(translation);
-  }, [translation]);
+    useSpiritualStore.getState().refreshDailyScripture(translation, selectedLanguage);
+  }, [translation, selectedLanguage]);
 
   const handleNext = () => {
     if (step < 5) {

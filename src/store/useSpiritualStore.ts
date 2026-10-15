@@ -311,7 +311,7 @@ export interface SpiritualState {
   addMemoryVerse: (verse: Omit<MemoryVerse, 'id' | 'addedAt' | 'status'>) => void;
   updateMemoryStatus: (id: string, status: 'learning' | 'reviewing' | 'memorized') => void;
   removeMemoryVerse: (id: string) => void;
-  refreshDailyScripture: (translationId?: string) => void;
+  refreshDailyScripture: (translationId?: string, customLangCode?: string) => void;
 }
 
 // Initial Sample Data for Instant Rich Prototype
@@ -488,9 +488,10 @@ export const DAILY_SCRIPTURES_ROTATION: Omit<DailyScriptureItem, 'id' | 'dateStr
 
 export function getDailyScriptureForDate(
   date: Date = new Date(),
-  translationId: string = 'KJV'
+  translationId: string = 'KJV',
+  customLangCode?: string
 ): DailyScriptureItem {
-  return getLocalizedDailyScriptureForDate(date, translationId);
+  return getLocalizedDailyScriptureForDate(date, translationId, customLangCode);
 }
 
 const INITIAL_DAILY_SCRIPTURE: DailyScriptureItem = getDailyScriptureForDate();
@@ -933,9 +934,20 @@ export const useSpiritualStore = create<SpiritualState>()(
         memoryVerses: state.memoryVerses.filter((v) => v.id !== id),
       })),
 
-      refreshDailyScripture: (translationId?: string) => set(() => ({
-        todayScripture: getDailyScriptureForDate(new Date(), translationId || 'KJV'),
-      })),
+      refreshDailyScripture: (translationId?: string, customLangCode?: string) => {
+        let langCode = customLangCode;
+        if (!langCode) {
+          try {
+            const { useBibleStore } = require('./useBibleStore');
+            langCode = useBibleStore.getState().selectedLanguage;
+          } catch {
+            langCode = 'en';
+          }
+        }
+        set(() => ({
+          todayScripture: getDailyScriptureForDate(new Date(), translationId || 'KJV', langCode),
+        }));
+      },
     }),
     {
       name: 'spiritual-store-data',

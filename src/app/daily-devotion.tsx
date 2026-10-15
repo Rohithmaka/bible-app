@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   Platform,
   Share,
   ActivityIndicator,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -15,6 +17,7 @@ import { useBibleStore } from '../store/useBibleStore';
 import { useDevotionStore } from '../store/useDevotionStore';
 import { SpiritualTheme, ScriptureTypography, isTeluguScript } from '../constants/spiritualTheme';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../services/mobileHaptics';
+import { SUPPORTED_LANGUAGES } from '../engine/translationCatalog';
 import {
   ChevronLeft,
   BookOpen,
@@ -26,13 +29,36 @@ import {
   Heart,
   Flame,
   ArrowRight,
+  Globe,
+  ChevronDown,
+  Search,
+  X,
+  Check,
 } from 'lucide-react-native';
 
 export default function DailyDevotionScreen() {
   const router = useRouter();
-  const { themeMode, setLocation, translation } = useBibleStore();
+  const { themeMode, setLocation, translation, selectedLanguage, setSelectedLanguage } = useBibleStore();
   const isDark = themeMode === 'dark';
   const palette = isDark ? SpiritualTheme.dark : SpiritualTheme.light;
+
+  const [isLangModalOpen, setIsLangModalOpen] = useState(false);
+  const [langSearchQuery, setLangSearchQuery] = useState('');
+
+  const activeLangCode = (selectedLanguage || 'en').toLowerCase();
+  const activeLangInfo = SUPPORTED_LANGUAGES.find((l) => l.code.toLowerCase() === activeLangCode);
+
+  const filteredLanguages = SUPPORTED_LANGUAGES.filter((lang) => {
+    if (!langSearchQuery.trim()) return true;
+    const q = langSearchQuery.toLowerCase();
+    return lang.name.toLowerCase().includes(q) || lang.nativeName.toLowerCase().includes(q);
+  });
+
+  const handleSelectLanguage = (code: string) => {
+    triggerLightHaptic();
+    setSelectedLanguage(code);
+    setIsLangModalOpen(false);
+  };
 
   const {
     todayDevotion,
@@ -46,8 +72,8 @@ export default function DailyDevotionScreen() {
   } = useDevotionStore();
 
   useEffect(() => {
-    loadTodayDevotion(translation);
-  }, [translation]);
+    loadTodayDevotion(translation, selectedLanguage);
+  }, [translation, selectedLanguage]);
 
   const formatDateDisplay = (dateStr: string) => {
     try {
@@ -138,6 +164,29 @@ Read on SELA Holy Bible App`;
         >
           <ChevronLeft size={24} color={palette.textPrimary} />
           <Text style={[styles.backButtonText, { color: palette.textPrimary }]}>Back</Text>
+        </TouchableOpacity>
+
+        {/* Center: Language Switcher Pill */}
+        <TouchableOpacity
+          onPress={() => {
+            triggerLightHaptic();
+            setIsLangModalOpen(true);
+          }}
+          style={[
+            styles.headerLangPill,
+            {
+              backgroundColor: isDark ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.12)',
+              borderColor: 'rgba(217, 119, 6, 0.35)',
+            },
+          ]}
+          accessibilityLabel="Select devotion language"
+          accessibilityRole="button"
+        >
+          <Globe size={13} color="#D97706" />
+          <Text style={styles.headerLangText} numberOfLines={1}>
+            {activeLangInfo ? activeLangInfo.nativeName : 'Language'}
+          </Text>
+          <ChevronDown size={13} color="#D97706" />
         </TouchableOpacity>
 
         <View style={styles.headerRightActions}>
@@ -421,6 +470,133 @@ Read on SELA Holy Bible App`;
           </View>
         </ScrollView>
       )}
+
+      {/* LANGUAGE SELECTION MODAL */}
+      <Modal visible={isLangModalOpen} animationType="slide" transparent>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setIsLangModalOpen(false)}
+        >
+          <View
+            style={[
+              styles.modalContainer,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.cardBorder,
+              },
+            ]}
+            onStartShouldSetResponder={() => true}
+          >
+            {/* Modal Header */}
+            <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Globe size={18} color="#D97706" />
+                <Text style={[styles.modalTitle, { color: palette.textPrimary }]}>
+                  Devotion Language
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsLangModalOpen(false)}
+                style={styles.modalCloseBtn}
+              >
+                <X size={20} color={palette.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Search Box */}
+            <View
+              style={[
+                styles.modalSearchBox,
+                { backgroundColor: palette.inputBg, borderColor: palette.border },
+              ]}
+            >
+              <Search size={16} color={palette.textSecondary} style={{ marginRight: 8 }} />
+              <TextInput
+                style={[styles.modalSearchInput, { color: palette.textPrimary }]}
+                placeholder="Search languages..."
+                placeholderTextColor={palette.textSecondary}
+                value={langSearchQuery}
+                onChangeText={setLangSearchQuery}
+              />
+              {langSearchQuery ? (
+                <TouchableOpacity onPress={() => setLangSearchQuery('')}>
+                  <X size={16} color={palette.textSecondary} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {/* Quick Language Chips */}
+            <View style={styles.quickChipsWrapper}>
+              <Text style={[styles.quickChipsLabel, { color: palette.textSecondary }]}>Popular:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickChipsScroll}>
+                {['en', 'te', 'hi', 'ta', 'kn', 'ml', 'es'].map((code) => {
+                  const lang = SUPPORTED_LANGUAGES.find((l) => l.code === code);
+                  if (!lang) return null;
+                  const isCurrent = (selectedLanguage || 'en').toLowerCase() === code;
+                  return (
+                    <TouchableOpacity
+                      key={code}
+                      onPress={() => handleSelectLanguage(code)}
+                      style={[
+                        styles.quickChip,
+                        {
+                          backgroundColor: isCurrent ? '#D97706' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                          borderColor: isCurrent ? '#D97706' : palette.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          { color: isCurrent ? '#FFFFFF' : palette.textPrimary },
+                        ]}
+                      >
+                        {lang.nativeName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Full List of Languages */}
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+              {filteredLanguages.map((lang) => {
+                const isSelected = (selectedLanguage || 'en').toLowerCase() === lang.code.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    key={lang.code}
+                    onPress={() => handleSelectLanguage(lang.code)}
+                    style={[
+                      styles.langOptionRow,
+                      {
+                        borderBottomColor: palette.border,
+                        backgroundColor: isSelected ? 'rgba(217, 119, 6, 0.1)' : 'transparent',
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.langOptionName,
+                          { color: palette.textPrimary, fontWeight: isSelected ? '800' : '600' },
+                        ]}
+                      >
+                        {lang.name}
+                      </Text>
+                      <Text style={[styles.langOptionNative, { color: palette.textSecondary }]}>
+                        {lang.nativeName}
+                      </Text>
+                    </View>
+                    {isSelected && <Check size={18} color="#D97706" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -691,5 +867,107 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  headerLangPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: 150,
+  },
+  headerLangText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D97706',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '82%',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    marginBottom: 12,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  modalCloseBtn: {
+    padding: 4,
+  },
+  modalSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0,
+  },
+  quickChipsWrapper: {
+    marginBottom: 12,
+  },
+  quickChipsLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  quickChipsScroll: {
+    gap: 6,
+  },
+  quickChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  quickChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  langOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderRadius: 8,
+  },
+  langOptionName: {
+    fontSize: 15,
+  },
+  langOptionNative: {
+    fontSize: 13,
+    marginTop: 2,
   },
 });

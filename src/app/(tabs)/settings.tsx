@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, Platform, Alert, Modal, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, SafeAreaView, Platform, Alert, Modal, Linking, TextInput } from 'react-native';
 import { useBibleStore, ThemeMode, BibleTranslation } from '../../store/useBibleStore';
-import { Sun, Moon, Coffee, Type, BookOpen, Volume2, ShieldCheck, RefreshCw, Check, ChevronRight, X, Mail } from 'lucide-react-native';
+import { Sun, Moon, Coffee, Type, BookOpen, Volume2, ShieldCheck, RefreshCw, Check, ChevronRight, X, Mail, Globe, Search } from 'lucide-react-native';
+import { SUPPORTED_LANGUAGES, TRANSLATION_CATALOG, getTranslationInfo } from '../../engine/translationCatalog';
+import { triggerLightHaptic, triggerSuccessHaptic } from '../../services/mobileHaptics';
 
 export default function SettingsScreen() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [isLangModalOpen, setIsLangModalOpen] = useState(false);
+  const [langSearchQuery, setLangSearchQuery] = useState('');
+
   const {
     themeMode,
     setThemeMode,
@@ -12,6 +17,8 @@ export default function SettingsScreen() {
     setFontSize,
     translation,
     setTranslation,
+    selectedLanguage,
+    setSelectedLanguage,
     playbackSpeed,
     setPlaybackSpeed,
   } = useBibleStore();
@@ -21,6 +28,24 @@ export default function SettingsScreen() {
   const textColor = isDark ? '#F8FAFC' : '#0F172A';
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const borderColor = isDark ? '#334155' : '#E2E8F0';
+
+  const activeLangCode = (selectedLanguage || 'en').toLowerCase();
+  const activeLangInfo = SUPPORTED_LANGUAGES.find((l) => l.code.toLowerCase() === activeLangCode);
+  const availableVersions = TRANSLATION_CATALOG.filter(
+    (t) => t.languageCode.toLowerCase() === activeLangCode && t.active
+  );
+
+  const filteredLanguages = SUPPORTED_LANGUAGES.filter((lang) => {
+    if (!langSearchQuery.trim()) return true;
+    const q = langSearchQuery.toLowerCase();
+    return lang.name.toLowerCase().includes(q) || lang.nativeName.toLowerCase().includes(q);
+  });
+
+  const handleSelectLanguage = (code: string) => {
+    triggerLightHaptic();
+    setSelectedLanguage(code);
+    setIsLangModalOpen(false);
+  };
 
   const handleResetData = () => {
     Alert.alert(
@@ -34,6 +59,7 @@ export default function SettingsScreen() {
           onPress: () => {
             setThemeMode('light');
             setFontSize('md');
+            setSelectedLanguage('en');
             setTranslation('KJV');
             setPlaybackSpeed(1.0);
           },
@@ -129,44 +155,125 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Bible Translation Picker */}
+        {/* Language & Bible Translation */}
         <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor }]}>
           <View style={styles.sectionHeader}>
-            <BookOpen size={20} color="#4F46E5" style={{ marginRight: 8 }} />
-            <Text style={[styles.sectionTitle, { color: textColor }]}>Translation</Text>
+            <Globe size={20} color="#D97706" style={{ marginRight: 8 }} />
+            <Text style={[styles.sectionTitle, { color: textColor }]}>Language & Translation</Text>
           </View>
 
-          <View style={styles.transList}>
+          {/* Current Selection Summary */}
+          <View style={[styles.langSummaryBox, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9', borderColor }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.langSummaryTitle, { color: textColor }]}>
+                {activeLangInfo ? `${activeLangInfo.name} (${activeLangInfo.nativeName})` : 'English'}
+              </Text>
+              <Text style={styles.langSummarySub}>
+                Devotions & Scripture will display in this language
+              </Text>
+            </View>
             <TouchableOpacity
-              onPress={() => setTranslation('KJV')}
-              style={[
-                styles.transRow,
-                { borderColor },
-                translation === 'KJV' && styles.transRowActive,
-              ]}
+              onPress={() => {
+                triggerLightHaptic();
+                setIsLangModalOpen(true);
+              }}
+              style={styles.changeLangPill}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.transTitle, { color: textColor }]}>King James Version (KJV)</Text>
-                <Text style={styles.transSub}>Classic traditional English translation</Text>
-              </View>
-              {translation === 'KJV' && <Check size={18} color="#4F46E5" />}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setTranslation('WEB')}
-              style={[
-                styles.transRow,
-                { borderColor },
-                translation === 'WEB' && styles.transRowActive,
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.transTitle, { color: textColor }]}>World English Bible (WEB)</Text>
-                <Text style={styles.transSub}>Modern public-domain English translation</Text>
-              </View>
-              {translation === 'WEB' && <Check size={18} color="#4F46E5" />}
+              <Text style={styles.changeLangPillText}>Change</Text>
             </TouchableOpacity>
           </View>
+
+          {/* Quick Popular Language Chips */}
+          <View style={{ marginTop: 12 }}>
+            <Text style={styles.chipsHeading}>POPULAR LANGUAGES</Text>
+            <View style={styles.quickChipsGrid}>
+              {[
+                { code: 'en', label: 'English' },
+                { code: 'te', label: 'తెలుగు' },
+                { code: 'hi', label: 'हिन्दी' },
+                { code: 'ta', label: 'தமிழ்' },
+                { code: 'kn', label: 'ಕನ್ನಡ' },
+                { code: 'ml', label: 'മലയാളം' },
+                { code: 'es', label: 'Español' },
+              ].map((item) => {
+                const isActive = activeLangCode === item.code;
+                return (
+                  <TouchableOpacity
+                    key={item.code}
+                    onPress={() => handleSelectLanguage(item.code)}
+                    style={[
+                      styles.quickLangChip,
+                      {
+                        backgroundColor: isActive ? '#D97706' : isDark ? '#0F172A' : '#F1F5F9',
+                        borderColor: isActive ? '#D97706' : borderColor,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quickLangChipText,
+                        { color: isActive ? '#FFFFFF' : textColor },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* All 42 Languages Button */}
+          <TouchableOpacity
+            onPress={() => {
+              triggerLightHaptic();
+              setIsLangModalOpen(true);
+            }}
+            style={[styles.allLangBtn, { borderColor }]}
+          >
+            <Text style={[styles.allLangBtnText, { color: textColor }]}>
+              Browse All 42 Supported Languages
+            </Text>
+            <ChevronRight size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          {/* Available Versions for Current Language */}
+          {availableVersions.length > 0 && (
+            <View style={{ marginTop: 14 }}>
+              <Text style={styles.chipsHeading}>
+                BIBLE VERSIONS ({activeLangInfo?.name || 'Active'})
+              </Text>
+              <View style={styles.transList}>
+                {availableVersions.map((t) => {
+                  const isActive = translation === t.translationId;
+                  return (
+                    <TouchableOpacity
+                      key={t.translationId}
+                      onPress={() => {
+                        triggerLightHaptic();
+                        setTranslation(t.translationId);
+                      }}
+                      style={[
+                        styles.transRow,
+                        { borderColor },
+                        isActive && styles.transRowActive,
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.transTitle, { color: textColor }]}>
+                          {t.fullName} ({t.abbreviation})
+                        </Text>
+                        <Text style={styles.transSub}>
+                          {t.licenseType ? `${t.languageName} • ${t.licenseType}` : t.languageName}
+                        </Text>
+                      </View>
+                      {isActive && <Check size={18} color="#4F46E5" />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Privacy & Trust Center */}
@@ -304,6 +411,74 @@ export default function SettingsScreen() {
                 <Text style={[styles.contactEmail, { color: textColor }]}>selabibleapp@gmail.com</Text>
                 <Text style={styles.contactSub}>Questions or data requests will be answered within 48 hours.</Text>
               </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* All Languages Picker Modal */}
+      <Modal
+        visible={isLangModalOpen}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsLangModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContainer, { backgroundColor: cardBg, borderColor, maxHeight: '85%' }]}>
+            <View style={[styles.modalHeader, { borderColor }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Globe size={22} color="#D97706" style={{ marginRight: 8 }} />
+                <Text style={[styles.modalTitle, { color: textColor }]}>Choose App & Devotion Language</Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsLangModalOpen(false)} style={styles.closeBtn}>
+                <X size={20} color={textColor} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Search Box */}
+            <View style={[styles.langSearchBox, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9', borderColor }]}>
+              <Search size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+              <TextInput
+                style={[styles.langSearchInput, { color: textColor }]}
+                placeholder="Search languages..."
+                placeholderTextColor="#94A3B8"
+                value={langSearchQuery}
+                onChangeText={setLangSearchQuery}
+              />
+              {langSearchQuery ? (
+                <TouchableOpacity onPress={() => setLangSearchQuery('')}>
+                  <X size={16} color="#94A3B8" />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              {filteredLanguages.map((lang) => {
+                const isSelected = activeLangCode === lang.code.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    key={lang.code}
+                    onPress={() => handleSelectLanguage(lang.code)}
+                    style={[
+                      styles.langModalRow,
+                      {
+                        borderColor,
+                        backgroundColor: isSelected ? (isDark ? 'rgba(217, 119, 6, 0.15)' : 'rgba(217, 119, 6, 0.08)') : 'transparent',
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.langModalTitle, { color: textColor, fontWeight: isSelected ? '800' : '600' }]}>
+                        {lang.name}
+                      </Text>
+                      <Text style={styles.langModalNative}>
+                        {lang.nativeName} {lang.isIndianLanguage ? '🇮🇳' : ''}
+                      </Text>
+                    </View>
+                    {isSelected && <Check size={18} color="#D97706" />}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         </View>
@@ -518,6 +693,101 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#94A3B8',
     textAlign: 'center',
+    marginTop: 2,
+  },
+  langSummaryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 6,
+  },
+  langSummaryTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  langSummarySub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  changeLangPill: {
+    backgroundColor: '#D97706',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  changeLangPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  chipsHeading: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#94A3B8',
+    letterSpacing: 0.8,
+    marginBottom: 8,
+  },
+  quickChipsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  quickLangChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  quickLangChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  allLangBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  allLangBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  langSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  langSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0,
+  },
+  langModalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderBottomWidth: 1,
+  },
+  langModalTitle: {
+    fontSize: 15,
+  },
+  langModalNative: {
+    fontSize: 12,
+    color: '#94A3B8',
     marginTop: 2,
   },
 });

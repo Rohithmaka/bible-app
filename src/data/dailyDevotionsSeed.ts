@@ -234,8 +234,9 @@ export const SELA_ORIGINAL_DEVOTIONS: Omit<DailyDevotionItem, 'id' | 'date'>[] =
  */
 export function getFallbackDevotionForDate(
   date: Date = new Date(),
-  translationId: string = 'KJV'
+  translationId: string = 'KJV',
+  customLangCode?: string
 ): DailyDevotionItem {
-  return getLocalizedDevotionForDate(date, translationId);
+  return getLocalizedDevotionForDate(date, translationId, customLangCode);
 }
 

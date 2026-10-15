@@ -73,7 +73,7 @@ export interface DevotionState {
   devotionStreak: number;
 
   // Actions
-  loadTodayDevotion: (customTranslation?: string) => Promise<void>;
+  loadTodayDevotion: (customTranslation?: string, customLanguage?: string) => Promise<void>;
   markDevotionCompleted: () => Promise<void>;
   toggleDevotionSaved: () => Promise<void>;
   syncWithCloud: () => Promise<void>;
@@ -90,13 +90,15 @@ export const useDevotionStore = create<DevotionState>()(
       savedDevotionIds: [],
       devotionStreak: 0,
 
-      loadTodayDevotion: async (customTranslation?: string) => {
+      loadTodayDevotion: async (customTranslation?: string, customLanguage?: string) => {
         set({ isLoading: true });
         const todayStr = getLocalDateString();
-        const activeTranslation = customTranslation || useBibleStore.getState().translation || 'KJV';
+        const bibleState = useBibleStore.getState();
+        const activeTranslation = customTranslation || bibleState.translation || 'KJV';
+        const activeLanguage = customLanguage || bibleState.selectedLanguage || 'en';
 
         try {
-          const devotion = await fetchDailyDevotionForDate(todayStr, activeTranslation);
+          const devotion = await fetchDailyDevotionForDate(todayStr, activeTranslation, activeLanguage);
           const state = get();
           const isLocallyCompleted = state.completedDates.includes(todayStr);
           const isLocallySaved = state.savedDevotionIds.includes(devotion.id);
@@ -120,7 +122,7 @@ export const useDevotionStore = create<DevotionState>()(
           const streak = calculateDevotionStreakFromDates(updatedDates);
 
           // Sync app-wide streak
-          useBibleStore.getState().setDailyStreak(streak);
+          bibleState.setDailyStreak(streak);
 
           set({
             todayDevotion: devotion,
@@ -135,7 +137,7 @@ export const useDevotionStore = create<DevotionState>()(
           Analytics.trackDevotionViewed(devotion.id, todayStr, devotion.verseReference);
         } catch (e) {
           console.warn('Error loading today devotion:', e);
-          const fallback = getFallbackDevotionForDate(new Date(), activeTranslation);
+          const fallback = getFallbackDevotionForDate(new Date(), activeTranslation, activeLanguage);
           set({
             todayDevotion: fallback,
             isLoading: false,

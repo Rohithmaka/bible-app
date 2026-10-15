@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "com.sela.bible",
+      "versionCode": 4,
       "userInterfaceStyle": "automatic",
       "adaptiveIcon": {
         "backgroundColor": "#FAF7F2",

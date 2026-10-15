@@ -13,7 +13,7 @@ import { BookOpen, Heart, Sparkles, ArrowRight, Share2, CheckCircle2, Flame } fr
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { themeMode, dailyStreak, translation } = useBibleStore();
+  const { themeMode, dailyStreak, translation, selectedLanguage } = useBibleStore();
   const isDark = themeMode === 'dark';
   const palette = isDark ? SpiritualTheme.dark : SpiritualTheme.light;
 
@@ -37,10 +37,10 @@ export default function HomeScreen() {
 
   useEffect(() => {
     // Load today's devotion in the active Bible language
-    loadTodayDevotion(translation);
+    loadTodayDevotion(translation, selectedLanguage);
 
     // Refresh Daily Scripture automatically in the active Bible language
-    useSpiritualStore.getState().refreshDailyScripture(translation);
+    useSpiritualStore.getState().refreshDailyScripture(translation, selectedLanguage);
 
     // Non-intrusively verify device permission status and sync scheduled reminders if already granted
     useReminderStore.getState().checkDevicePermissions().then((status) => {
@@ -48,7 +48,7 @@ export default function HomeScreen() {
         useReminderStore.getState().syncAllScheduledNotifications();
       }
     });
-  }, [translation]);
+  }, [translation, selectedLanguage]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();

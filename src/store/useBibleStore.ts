@@ -61,6 +61,7 @@ export interface BibleState {
 
   // Translation & Parallel Mode
   translation: string;
+  selectedLanguage: string; // ISO 639-1 code (en, te, hi, ta, etc.)
   parallelMode: boolean;
   parallelTranslations: string[]; // 2-4 selected translations
 
@@ -97,6 +98,7 @@ export interface BibleState {
   clearVerseSelection: () => void;
 
   setTranslation: (translation: string) => void;
+  setSelectedLanguage: (langCode: string) => void;
   setParallelMode: (enabled: boolean) => void;
   setParallelTranslations: (translations: string[]) => void;
   toggleParallelTranslation: (translationId: string) => void;
@@ -198,6 +200,7 @@ export const useBibleStore = create<BibleState>()(
       selectedVerseNumbers: [],
 
       translation: 'KJV',
+      selectedLanguage: 'en',
       parallelMode: false,
       parallelTranslations: ['KJV', 'WEB', 'TEL_IRV'],
 
@@ -270,13 +273,43 @@ export const useBibleStore = create<BibleState>()(
         }
       },
 
+      clearVerseSelection: () => set({ selectedVerseNumbers: [] }),
+      setParallelMode: (parallelMode) => set({ parallelMode }),
+
       setTranslation: (translation) => {
-        set({ translation });
+        let langCode = 'en';
+        try {
+          const { getLanguageCodeFromTranslation } = require('../data/multilingualDevotions');
+          langCode = getLanguageCodeFromTranslation(translation);
+        } catch {
+          // fallback
+        }
+        set({ translation, selectedLanguage: langCode });
         try {
           const { useDevotionStore } = require('./useDevotionStore');
           const { useSpiritualStore } = require('./useSpiritualStore');
-          useDevotionStore.getState().loadTodayDevotion(translation);
-          useSpiritualStore.getState().refreshDailyScripture(translation);
+          useDevotionStore.getState().loadTodayDevotion(translation, langCode);
+          useSpiritualStore.getState().refreshDailyScripture(translation, langCode);
+        } catch (err) {
+          console.warn('Error syncing devotion language:', err);
+        }
+      },
+
+      setSelectedLanguage: (langCode) => {
+        const normLang = (langCode || 'en').toLowerCase().trim();
+        let primaryTrans = 'KJV';
+        try {
+          const { getPrimaryTranslationForLanguage } = require('../engine/translationCatalog');
+          primaryTrans = getPrimaryTranslationForLanguage(normLang);
+        } catch {
+          primaryTrans = normLang === 'te' ? 'BSI_TEL' : normLang === 'hi' ? 'BSI_HIN' : 'KJV';
+        }
+        set({ selectedLanguage: normLang, translation: primaryTrans });
+        try {
+          const { useDevotionStore } = require('./useDevotionStore');
+          const { useSpiritualStore } = require('./useSpiritualStore');
+          useDevotionStore.getState().loadTodayDevotion(primaryTrans, normLang);
+          useSpiritualStore.getState().refreshDailyScripture(primaryTrans, normLang);
         } catch (err) {
           console.warn('Error syncing devotion language:', err);
         }

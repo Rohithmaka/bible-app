@@ -47,3 +47,6 @@ example
 *.apk
 *.aab
 
+# Local editor directory junction
+frontend
+

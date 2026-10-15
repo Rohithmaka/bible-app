@@ -10,6 +10,9 @@
       "@/*": [
         "./src/*"
       ],
+      "@/backend/*": [
+        "./backend/*"
+      ],
       "@/assets/*": [
         "./assets/*"
       ]
@@ -24,6 +27,7 @@
   ],
   "exclude": [
     "functions",
+    "backend/functions",
     "node_modules"
   ]
 }

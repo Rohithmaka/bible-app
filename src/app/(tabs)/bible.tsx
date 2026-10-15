@@ -65,6 +65,8 @@ export default function BibleReaderScreen() {
     toggleVerseSelection,
     clearVerseSelection,
     setTranslation,
+    selectedLanguage,
+    setSelectedLanguage,
     setParallelMode,
     toggleParallelTranslation,
     setThemeMode,
@@ -118,7 +120,7 @@ export default function BibleReaderScreen() {
     if (currentInfo) {
       setSelectedLangCode(currentInfo.languageCode);
     } else {
-      setSelectedLangCode('en');
+      setSelectedLangCode(selectedLanguage || 'en');
     }
     setPickerStep('version');
     setLangSearchQuery('');
@@ -715,6 +717,7 @@ export default function BibleReaderScreen() {
                         onPress={() => {
                           triggerLightHaptic();
                           setSelectedLangCode(lang.code);
+                          setSelectedLanguage(lang.code);
                           const primaryId = getPrimaryTranslationForLanguage(lang.code);
                           if (primaryId) {
                             if (parallelMode) {

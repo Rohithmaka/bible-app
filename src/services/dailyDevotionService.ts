@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseConfig';
 import { storage } from '../storage/storage';
 import { DailyDevotionItem, getFallbackDevotionForDate } from '../data/dailyDevotionsSeed';
+import { getLanguageCodeFromTranslation } from '../data/multilingualDevotions';
 
 const PENDING_SYNC_KEY = 'sela_pending_devotion_completions';
 const PENDING_SAVED_KEY = 'sela_pending_devotion_saved';
@@ -27,43 +28,40 @@ export function getLocalDateString(date: Date = new Date()): string {
 /**
  * Fetches today's Daily Devotion.
  * 1. Checks memory/local cache first for instant zero-latency loading.
- * 2. Fetches from Supabase 'daily_devotions' by calendar date.
- * 3. Falls back gracefully to the rich original SELA devotional seed catalog if offline.
+ * 2. Fetches from Supabase 'daily_devotions' by calendar date if English.
+ * 3. Falls back gracefully to the rich localized devotion for the selected language.
  */
 export async function fetchDailyDevotionForDate(
   dateStr: string = getLocalDateString(),
-  translationId: string = 'KJV'
+  translationId: string = 'KJV',
+  languageCode?: string
 ): Promise<DailyDevotionItem> {
   const normTrans = (translationId || 'KJV').toUpperCase();
-  const cacheKey = `${DEVOTION_CACHE_PREFIX}${dateStr}_${normTrans}`;
+  const langCode = (languageCode || getLanguageCodeFromTranslation(normTrans)).toLowerCase();
+  const cacheKey = `${DEVOTION_CACHE_PREFIX}${dateStr}_${langCode}_${normTrans}`;
   const cached = storage.getString(cacheKey);
-  let localFallback: DailyDevotionItem | null = null;
 
   if (cached) {
     try {
-      localFallback = JSON.parse(cached);
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.title && parsed.devotion) {
+        return parsed;
+      }
     } catch {
       // Ignored: parse error fallback
     }
   }
 
-  if (!isSupabaseConfigured()) {
-    const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'), normTrans);
-    storage.set(cacheKey, JSON.stringify(fallback));
-    return fallback;
-  }
+  // If Supabase is configured and language is English, try custom entry
+  if (isSupabaseConfigured() && (langCode === 'en' || normTrans === 'KJV' || normTrans === 'WEB' || normTrans === 'ASV')) {
+    try {
+      const { data, error } = await supabase
+        .from('daily_devotions')
+        .select('*')
+        .eq('date', dateStr)
+        .maybeSingle();
 
-  try {
-    const { data, error } = await supabase
-      .from('daily_devotions')
-      .select('*')
-      .eq('date', dateStr)
-      .maybeSingle();
-
-    if (!error && data) {
-      const isEnglish = normTrans === 'KJV' || normTrans === 'WEB' || normTrans === 'ASV';
-      // If language matches English, use Supabase custom entry; otherwise resolve localized text
-      if (isEnglish) {
+      if (!error && data) {
         const devotionItem: DailyDevotionItem = {
           id: data.id,
           date: data.date,
@@ -83,13 +81,13 @@ export async function fetchDailyDevotionForDate(
         storage.set(cacheKey, JSON.stringify(devotionItem));
         return devotionItem;
       }
+    } catch (e) {
+      console.warn('Network error fetching Supabase daily devotion:', e);
     }
-  } catch (e) {
-    console.warn('Network error fetching Supabase daily devotion:', e);
   }
 
-  // Graceful offline fallback with full localization
-  const fallback = localFallback || getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'), normTrans);
+  // Graceful fallback with full localization in the selected language
+  const fallback = getFallbackDevotionForDate(new Date(dateStr + 'T00:00:00'), normTrans, langCode);
   storage.set(cacheKey, JSON.stringify(fallback));
   return fallback;
 }
